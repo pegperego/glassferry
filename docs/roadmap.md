@@ -47,7 +47,6 @@ Fase 1 (solo SFTP) sviluppata il 2026-11-05 e provata nell'app su Windows 11 ARM
 
 | Voce | Stato | Proposta il | Note |
 |---|---|---|---|
-| CI e pacchetto Windows | da fare | 2026-11-03 | Job `windows-latest` in `ci.yml`, installer NSIS in `release.yml`, voci Windows in `latest.json`; senza firma (SmartScreen avvisa) |
 | Comandi shell con una connessione per comando | da fare | 2026-11-03 | Solo con autenticazione non interattiva (`BatchMode=yes`); master riattivato se un ssh lo supporta davvero (prova con un canale, non `-O check`) |
 | Firma del codice e winget | proposta | 2026-11-03 | Azure Trusted Signing (circa 10 $ al mese), poi pacchetto winget |
 
@@ -111,3 +110,4 @@ Scelte esplicite, da riconsiderare solo con una motivazione nuova.
 | Windows, fase 1: compila e parte (codice per piattaforma in `platform.rs`, askpass su named pipe, cartelle e Portachiavi di Windows) | `70eab7a` |
 | Windows, fase 1: sessione senza ControlMaster, solo SFTP, con pipe sovrapposte verso ssh | `f0087e4`, `8f88640` |
 | Windows, fase 1: unità e percorsi locali, app predefinite, tail locale a intervalli | `3e19ad2` |
+| Windows: CI (`windows-latest`) e installer NSIS/MSI x64 nella release, con aggiornamenti automatici | `f937716`, `67b2fe9` |

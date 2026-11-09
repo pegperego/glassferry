@@ -66,6 +66,7 @@ import { useTransfers } from "./useTransfers";
 import { restartImpact } from "./updates";
 import { useUpdates } from "./useUpdates";
 import "./App.css";
+import { keys, primary } from "./keys";
 
 type Modal =
   | { kind: "quick" }
@@ -197,13 +198,13 @@ export default function App() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey && e.key.toLowerCase() === "j") {
+      if (primary(e) && e.key.toLowerCase() === "j") {
         e.preventDefault();
         togglePanel();
-      } else if (e.metaKey && e.key.toLowerCase() === "k" && !prompts[0]) {
+      } else if (primary(e) && e.key.toLowerCase() === "k" && !prompts[0]) {
         e.preventDefault();
         setModal({ kind: "quick" });
-      } else if (e.metaKey && e.key === "," && !prompts[0]) {
+      } else if (primary(e) && e.key === "," && !prompts[0]) {
         e.preventDefault();
         setModal({ kind: "settings" });
       }
@@ -488,7 +489,7 @@ export default function App() {
             <button className="primary" onClick={() => setModal({ kind: "quick" })}>
               + Nuovo collegamento
             </button>{" "}
-            <kbd>⌘K</kbd>
+            <kbd>{keys("⌘K")}</kbd>
           </p>
         )}
         {s.state === "connecting" && (

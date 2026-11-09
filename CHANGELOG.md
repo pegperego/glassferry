@@ -2,6 +2,19 @@
 
 Notable changes of each release. The section of a version is also the text of its GitHub release (`.github/workflows/release.yml`).
 
+## [Unreleased]
+
+### Added
+
+- Windows support (Windows 10/11 with the system OpenSSH ≥ 8.4): installer for x64, SFTP-only sessions because Microsoft's OpenSSH has no connection sharing (shell commands are off, every feature uses its SFTP path), drives in the local pane, terminal in a new console.
+- A "Filtra…" field in every pane (⌘L / Ctrl+L): only the entries of the folder whose name contains the text, or matches `*` and `?`; the selection keeps only what is shown.
+- Type to jump: letters typed in the list move to the first entry starting with them; the same letter again goes to the next one.
+- A ".." row to go up with a double click, landing on the folder you came from.
+
+### Fixed
+
+- Shortcuts use Ctrl on Windows and Linux (they used the Windows/Super key), and the hints show Ctrl+… there.
+
 ## [0.5.0] - 2026-11-03
 
 ### Added

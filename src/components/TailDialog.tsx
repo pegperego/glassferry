@@ -4,6 +4,7 @@ import { formatSize } from "../format";
 import { usePersistentState } from "../settings";
 import { compileFilter, filterLines, highlight, MAX_LINES, type TailLine } from "../tailView";
 import { useTail, type TailStarter } from "../useTail";
+import { primary, withKeys } from "../keys";
 
 const ROW_HEIGHT = 18;
 
@@ -44,7 +45,7 @@ export function TailDialog({ path, host, start, onClose }: Props) {
       if (e.key === "Escape") {
         e.preventDefault();
         closeRef.current();
-      } else if (e.metaKey && e.key.toLowerCase() === "f") {
+      } else if (primary(e) && e.key.toLowerCase() === "f") {
         e.preventDefault();
         filterRef.current?.focus();
       }
@@ -122,7 +123,7 @@ export function TailDialog({ path, host, start, onClose }: Props) {
             className={`mono tail-filter${filter.error ? " invalid" : ""}`}
             autoFocus
             value={filterText}
-            placeholder="Filtro (espressione regolare)  ⌘F"
+            placeholder={withKeys("Filtro (espressione regolare)  ⌘F")}
             spellCheck={false}
             title={filter.error ?? "Mostra solo le righe che corrispondono"}
             onChange={(e) => setFilterText(e.target.value)}

@@ -17,7 +17,18 @@ import {
   type SearchResult,
   type FileEntry, type PlanOutcome, type PlanPreview, type PlanRequest } from "../api";
 import type { Protection } from "../connections";
-import { clickSelect, emptySelection, moveCursor, selectAll, toggleSort, type SortKey } from "../fileList";
+import {
+  clickSelect,
+  emptySelection,
+  filterEntries,
+  moveCursor,
+  pruneSelection,
+  selectAll,
+  toggleSort,
+  typeAheadTarget,
+  TYPE_AHEAD_RESET,
+  type SortKey,
+} from "../fileList";
 import { formatOwner, formatPermissions, formatSize, formatTime, ownerTitle } from "../format";
 import type { DragPayload, Side } from "../dnd";
 import { beginPointerDrag, registerDropZone, useDragState, type DropZone } from "../pointerDrag";
@@ -30,6 +41,7 @@ import { SearchDialog } from "./SearchDialog";
 import { TailDialog } from "./TailDialog";
 import type { TailStarter } from "../useTail";
 import { PlanDialog } from "./PlanDialog";
+import { keys, primary, withKeys } from "../keys";
 
 const ROW_HEIGHT = 24;
 const PAGE_ROWS = 20;
@@ -126,10 +138,20 @@ export function FilePane(props: Props) {
   const drives = side === "local" && IS_WINDOWS;
   const transferTargets = props.transferTargets ?? [];
   const acceptsFrom = props.acceptsFrom ?? [];
-  const { path, visible, selection, sort } = pane;
+  const { path, visible: listed, selection, sort } = pane;
   const scrollRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const filterRef = useRef<HTMLInputElement>(null);
+  /** The filter of this folder (emptied when the folder changes). */
+  const [filter, setFilter] = useState("");
+  /** Entries shown: listed (sorted, hidden files) and then filtered. Everything below works on these. */
+  const visible = useMemo(() => filterEntries(listed, filter), [listed, filter]);
   const names = useMemo(() => visible.map((e) => e.name), [visible]);
+  /** A ".." row to go up, except at the root. */
+  const parentRow = path !== null && path !== "/" ? 1 : 0;
+  /** Letters typed in the list (type-ahead), shown in the footer. */
+  const typed = useRef({ text: "", at: 0 });
+  const [typedShown, setTypedShown] = useState<{ text: string; found: boolean } | null>(null);
   /** Drop target while dragging: a folder row name, "" for the pane itself. */
   const drag = useDragState();
   const dropTarget = drag?.target?.side === side ? (drag.target.entry ?? "") : null;
@@ -147,7 +169,7 @@ export function FilePane(props: Props) {
   const [opError, setOpError] = useState<string | null>(null);
 
   const virtualizer = useVirtualizer({
-    count: visible.length,
+    count: visible.length + parentRow,
     getScrollElement: () => scrollRef.current,
     estimateSize: () => ROW_HEIGHT,
     overscan: 12,
@@ -157,10 +179,43 @@ export function FilePane(props: Props) {
   useEffect(() => {
     if (selection.cursor === null) return;
     const index = names.indexOf(selection.cursor);
-    if (index >= 0) virtualizer.scrollToIndex(index, { align: "auto" });
-  }, [selection.cursor, names, virtualizer]);
+    if (index >= 0) virtualizer.scrollToIndex(index + parentRow, { align: "auto" });
+  }, [selection.cursor, names, virtualizer, parentRow]);
 
   useEffect(() => setOpError(null), [path]);
+  useEffect(() => {
+    setFilter("");
+    typed.current = { text: "", at: 0 };
+    setTypedShown(null);
+  }, [path]);
+  // What the filter hides leaves the selection: an operation never touches files not shown.
+  useEffect(() => {
+    const shown = new Set(names);
+    const hidden = [...selection.selected].some((n) => !shown.has(n)) || (selection.cursor !== null && !shown.has(selection.cursor));
+    if (hidden) pane.setSelection(pruneSelection(selection, names));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filter]);
+
+  /** Type-ahead: adds a letter and moves the cursor to the first name starting with the text. */
+  const typeAhead = (key: string) => {
+    const now = Date.now();
+    const text = (now - typed.current.at > TYPE_AHEAD_RESET ? "" : typed.current.text) + key;
+    typed.current = { text, at: now };
+    const target = typeAheadTarget(names, text, selection.cursor);
+    if (target !== null) pane.setSelection({ selected: new Set([target]), cursor: target, anchor: target });
+    setTypedShown({ text, found: target !== null });
+  };
+  // The indicator goes away with the pause that ends the search.
+  useEffect(() => {
+    if (typedShown === null) return;
+    const timer = setTimeout(() => setTypedShown(null), TYPE_AHEAD_RESET);
+    return () => clearTimeout(timer);
+  }, [typedShown]);
+
+  const clearTyped = () => {
+    typed.current = { text: "", at: 0 };
+    setTypedShown(null);
+  };
   /** Folder sizes computed on request, for the folder shown: name → size, or "…" while computing. */
   const [dirSizes, setDirSizes] = useState<{ path: string | null; sizes: Map<string, DirSize | "…"> }>({
     path: null,
@@ -292,10 +347,10 @@ export function FilePane(props: Props) {
     const move = (delta: number) => pane.setSelection(moveCursor(selection, names, delta, e.shiftKey));
     const cursorEntry = visible.find((v) => v.name === selection.cursor);
     let handled = true;
-    if (e.key === "ArrowDown" && e.metaKey) {
+    if (e.key === "ArrowDown" && primary(e)) {
       if (cursorEntry) open(cursorEntry);
-    } else if (e.key === "ArrowUp" && e.metaKey) goUp();
-    else if (e.key === "Backspace" && e.metaKey) askDelete(selectionOrCursor());
+    } else if (e.key === "ArrowUp" && primary(e)) goUp();
+    else if (e.key === "Backspace" && primary(e)) askDelete(selectionOrCursor());
     else if (e.key === "Delete") askDelete(selectionOrCursor());
     else if (e.key === "ArrowDown") move(1);
     else if (e.key === "ArrowUp") move(-1);
@@ -305,15 +360,17 @@ export function FilePane(props: Props) {
     else if (e.key === "End") move(names.length);
     else if (e.key === "Enter" && cursorEntry) open(cursorEntry);
     else if (e.key === "Backspace") goUp();
+    else if (e.key === "Escape" && typedShown) clearTyped();
     else if (e.key === "Escape") pane.setSelection(emptySelection);
-    else if (e.key === "a" && e.metaKey) pane.setSelection(selectAll(names));
-    else if (e.key === "." && e.metaKey && e.shiftKey) pane.setShowHidden(!pane.showHidden);
+    else if (e.key.toLowerCase() === "l" && primary(e)) filterRef.current?.focus();
+    else if (e.key.toLowerCase() === "a" && primary(e)) pane.setSelection(selectAll(names));
+    else if ((e.key === "." || e.key === ">") && primary(e) && e.shiftKey) pane.setShowHidden(!pane.showHidden);
     else if (e.key === "F2") startRename(selection.cursor);
-    else if (e.key === "F7" || (e.key.toLowerCase() === "n" && e.metaKey && e.shiftKey)) setDialog({ kind: "mkdir" });
+    else if (e.key === "F7" || (e.key.toLowerCase() === "n" && primary(e) && e.shiftKey)) setDialog({ kind: "mkdir" });
     // ⌥ changes e.key on macOS (⌥T = †): match the physical key.
-    else if (e.code === "KeyT" && e.metaKey && e.altKey) terminalAt(path);
-    else if (e.key.toLowerCase() === "d" && e.metaKey && bookmarks && path) bookmarks.toggle(path);
-    else if (e.key.toLowerCase() === "f" && e.metaKey && path) setDialog({ kind: "search" });
+    else if (e.code === "KeyT" && primary(e) && e.altKey) terminalAt(path);
+    else if (e.key.toLowerCase() === "d" && primary(e) && bookmarks && path) bookmarks.toggle(path);
+    else if (e.key.toLowerCase() === "f" && primary(e) && path) setDialog({ kind: "search" });
     else if (e.key === "F5" && e.shiftKey && transferTargets.length > 0) {
       const chosen = selectionOrCursor();
       const rect = listRef.current?.getBoundingClientRect();
@@ -321,6 +378,14 @@ export function FilePane(props: Props) {
     } else if (e.key === "F5" && transfer) {
       const chosen = selectionOrCursor();
       if (chosen.length > 0) transfer.run(chosen);
+    } else if (
+      e.key.length === 1 &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      (e.key !== " " || (typedShown !== null && Date.now() - typed.current.at <= TYPE_AHEAD_RESET))
+    ) {
+      typeAhead(e.key);
     } else handled = false;
     if (handled) e.preventDefault();
   };
@@ -421,7 +486,7 @@ export function FilePane(props: Props) {
         { separator: true },
         {
           label: ops.permanentDelete ? "Elimina…" : "Sposta nel Cestino",
-          shortcut: "⌘⌫",
+          shortcut: keys("⌘⌫"),
           danger: true,
           onSelect: () => askDelete(chosen),
         },
@@ -429,11 +494,11 @@ export function FilePane(props: Props) {
       );
     }
     items.push(
-      { label: "Nuova cartella…", shortcut: "⇧⌘N", onSelect: () => setDialog({ kind: "mkdir" }) },
+      { label: "Nuova cartella…", shortcut: keys("⇧⌘N"), onSelect: () => setDialog({ kind: "mkdir" }) },
       { label: "Aggiorna", onSelect: () => void pane.refresh() },
     );
     if (!entry && path && ops.openTerminal)
-      items.push({ label: "Apri nel terminale", shortcut: "⌥⌘T", onSelect: () => terminalAt(path) });
+      items.push({ label: "Apri nel terminale", shortcut: keys("⌥⌘T"), onSelect: () => terminalAt(path) });
     if (!entry && path) items.push({ label: "Copia percorso cartella", onSelect: () => void navigator.clipboard.writeText(path) });
     return items;
   };
@@ -445,7 +510,7 @@ export function FilePane(props: Props) {
     const items: MenuItem[] = [
       {
         label: marked ? "Togli questa cartella dai segnalibri" : "Aggiungi questa cartella ai segnalibri",
-        shortcut: "⌘D",
+        shortcut: keys("⌘D"),
         onSelect: () => bookmarks.toggle(path),
       },
     ];
@@ -477,9 +542,37 @@ export function FilePane(props: Props) {
               </button>
             ))}
         </nav>
+        <span className={filter ? "pane-filter active" : "pane-filter"}>
+          <input
+            ref={filterRef}
+            value={filter}
+            placeholder="Filtra…"
+            spellCheck={false}
+            aria-label="Filtra le voci di questa cartella"
+            title={withKeys("Mostra solo le voci che contengono il testo; * e ? per un modello (⌘L)")}
+            onChange={(e) => setFilter(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                if (filter) setFilter("");
+                else listRef.current?.focus();
+              } else if (e.key === "ArrowDown" || e.key === "Enter") {
+                e.preventDefault();
+                const first = names[0];
+                if (first) pane.setSelection({ selected: new Set([first]), cursor: first, anchor: first });
+                listRef.current?.focus();
+              }
+            }}
+          />
+          {filter && (
+            <button className="inline" title="Togli il filtro" aria-label="Togli il filtro" onClick={() => setFilter("")}>
+              ✕
+            </button>
+          )}
+        </span>
         {bookmarks && (
           <button
-            title="Segnalibri (⌘D aggiunge o toglie questa cartella)"
+            title={withKeys("Segnalibri (⌘D aggiunge o toglie questa cartella)")}
             className={marked ? "toggle on" : "toggle"}
             disabled={path === null}
             onClick={(e) => {
@@ -491,23 +584,23 @@ export function FilePane(props: Props) {
           </button>
         )}
         <button
-          title="Mostra file nascosti (⇧⌘.)"
+          title={withKeys("Mostra file nascosti (⇧⌘.)")}
           className={pane.showHidden ? "toggle on" : "toggle"}
           onClick={() => pane.setShowHidden(!pane.showHidden)}
         >
           .*
         </button>
-        <button title="Nuova cartella (⇧⌘N)" onClick={() => setDialog({ kind: "mkdir" })} disabled={path === null}>
+        <button title={withKeys("Nuova cartella (⇧⌘N)")} onClick={() => setDialog({ kind: "mkdir" })} disabled={path === null}>
           +📁
         </button>
         <button title="Aggiorna" onClick={() => void pane.refresh()} disabled={pane.loading}>
           ⟳
         </button>
-        <button title="Cerca in questa cartella (⌘F)" disabled={path === null} onClick={() => setDialog({ kind: "search" })}>
+        <button title={withKeys("Cerca in questa cartella (⌘F)")} disabled={path === null} onClick={() => setDialog({ kind: "search" })}>
           ⌕
         </button>
         {ops.openTerminal && (
-          <button title="Apri nel terminale (⌥⌘T)" className="mono" disabled={path === null} onClick={() => terminalAt(path)}>
+          <button title={withKeys("Apri nel terminale (⌥⌘T)")} className="mono" disabled={path === null} onClick={() => terminalAt(path)}>
             &gt;_
           </button>
         )}
@@ -551,7 +644,22 @@ export function FilePane(props: Props) {
         <div className="file-scroll" ref={scrollRef}>
           <div style={{ height: virtualizer.getTotalSize(), position: "relative" }}>
             {virtualizer.getVirtualItems().map((item) => {
-              const entry = visible[item.index];
+              if (item.index < parentRow) {
+                return (
+                  <div
+                    key=".."
+                    className="file-row parent-row"
+                    style={{ transform: `translateY(${item.start}px)`, height: ROW_HEIGHT }}
+                    title="Cartella superiore (doppio clic, Backspace)"
+                    onDoubleClick={goUp}
+                  >
+                    <span className="col-name">
+                      <span className="icon">↰</span>..
+                    </span>
+                  </div>
+                );
+              }
+              const entry = visible[item.index - parentRow];
               const classes = ["file-row"];
               if (selection.selected.has(entry.name)) classes.push("selected");
               if (selection.cursor === entry.name) classes.push("cursor");
@@ -563,7 +671,7 @@ export function FilePane(props: Props) {
                   style={{ transform: `translateY(${item.start}px)`, height: ROW_HEIGHT }}
                   onClick={(e) =>
                     pane.setSelection(
-                      clickSelect(selection, names, entry.name, { toggle: e.metaKey, extend: e.shiftKey }),
+                      clickSelect(selection, names, entry.name, { toggle: primary(e), extend: e.shiftKey }),
                     )
                   }
                   onDoubleClick={() => open(entry)}
@@ -599,9 +707,13 @@ export function FilePane(props: Props) {
         {busy ??
           (pane.loading
             ? "Caricamento…"
-            : selectedFiles.length > 0
-              ? `${selectedFiles.length} di ${visible.length} selezionati${selectedBytes ? ` · ${formatSize(selectedBytes)}` : ""}`
-              : `${visible.length} elementi`)}
+            : typedShown
+              ? <span className={typedShown.found ? "typed" : "typed missing"}>Vai a: {typedShown.text}</span>
+              : selectedFiles.length > 0
+                ? `${selectedFiles.length} di ${visible.length} selezionati${selectedBytes ? ` · ${formatSize(selectedBytes)}` : ""}`
+                : filter
+                  ? `${visible.length} di ${listed.length} elementi (filtro)`
+                  : `${visible.length} elementi`)}
       </footer>
 
       {menu && (

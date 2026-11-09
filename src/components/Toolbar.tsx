@@ -1,3 +1,5 @@
+import { keys, withKeys } from "../keys";
+
 export type RemoteLayout = "side" | "stacked";
 
 interface Props {
@@ -18,8 +20,8 @@ interface Props {
 export function Toolbar({ status, onQuickConnect, onManage, layout, onLayout, panelOpen, onTogglePanel, onSettings, update, onUpdate }: Props) {
   return (
     <header className="toolbar">
-      <button className="primary" title="Nuovo collegamento (⌘K)" onClick={onQuickConnect}>
-        + Nuovo collegamento <kbd>⌘K</kbd>
+      <button className="primary" title={withKeys("Nuovo collegamento (⌘K)")} onClick={onQuickConnect}>
+        + Nuovo collegamento <kbd>{keys("⌘K")}</kbd>
       </button>
       <button onClick={onManage}>Gestisci connessioni</button>
       <div className="segmented" role="group" aria-label="Disposizione dei pannelli remoti">
@@ -49,10 +51,10 @@ export function Toolbar({ status, onQuickConnect, onManage, layout, onLayout, pa
           {update.installed ? `↻ Riavvia per la ${update.version}` : `↑ Aggiornamento ${update.version}`}
         </button>
       )}
-      <button className={panelOpen ? "toggle on" : ""} title="Pannello in basso (⌘J)" onClick={onTogglePanel}>
-        Pannello <kbd>⌘J</kbd>
+      <button className={panelOpen ? "toggle on" : ""} title={withKeys("Pannello in basso (⌘J)")} onClick={onTogglePanel}>
+        Pannello <kbd>{keys("⌘J")}</kbd>
       </button>
-      <button title="Impostazioni (⌘,)" aria-label="Impostazioni" onClick={onSettings}>
+      <button title={withKeys("Impostazioni (⌘,)")} aria-label="Impostazioni" onClick={onSettings}>
         ⚙
       </button>
     </header>

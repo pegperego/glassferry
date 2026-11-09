@@ -16,6 +16,7 @@ import type { Transfers } from "../useTransfers";
 import { TransfersView } from "./TransfersView";
 import type { Edits } from "../useEdits";
 import { EditsView } from "./EditsView";
+import { withKeys } from "../keys";
 
 const ROW_HEIGHT = 22;
 const CHANNELS: LogChannel[] = ["ssh", "sftp", "exec", "askpass", "local"];
@@ -92,7 +93,7 @@ export function BottomPanel({ log, transfers, edits, hostColor, onReconnect, ses
     <section className={open ? "log-panel open" : "log-panel"} style={open ? { height } : undefined}>
       {open && <div className="log-resizer" onPointerDown={startResize} />}
       <header className="log-header">
-        <button className="log-toggle" onClick={onToggle} title="Mostra/nascondi pannello (⌘J)">
+        <button className="log-toggle" onClick={onToggle} title={withKeys("Mostra/nascondi pannello (⌘J)")}>
           {open ? "▾" : "▸"}
         </button>
         <button

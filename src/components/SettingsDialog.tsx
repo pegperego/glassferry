@@ -11,6 +11,7 @@ import {
   type TerminalSettings,
   type EditorRule,
 } from "../api";
+import { withKeys } from "../keys";
 
 const DEFAULT_SSH = "/usr/bin/ssh";
 const IS_MAC = navigator.userAgent.includes("Mac");
@@ -139,7 +140,7 @@ export function SettingsDialog({ onClose, onAbout, autoUpdates, onAutoUpdates, o
           <section>
             <h3>Terminale</h3>
             <label className="field">
-              "Apri nel terminale" (⌥⌘T) usa
+              {withKeys('"Apri nel terminale" (⌥⌘T) usa')}
               <select value={terminal} onChange={(e) => setTerminal(e.target.value)}>
                 <option value={AUTO}>{IS_MAC ? "Predefinito (Terminal)" : "Predefinito ($TERMINAL, o il primo trovato)"}</option>
                 {installed.map((t) => (

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { FileEntry } from "./api";
-import { clickSelect, emptySelection, moveCursor, pruneSelection, visibleEntries } from "./fileList";
+import { clickSelect, emptySelection, filterEntries, moveCursor, nameFilter, pruneSelection, typeAheadTarget, visibleEntries } from "./fileList";
 
 const entry = (name: string, kind: FileEntry["kind"], size = 0, modified = 0): FileEntry => ({
   name,
@@ -67,5 +67,45 @@ describe("selection", () => {
   it("prunes names that disappeared", () => {
     const sel = clickSelect(emptySelection, names, "b", { toggle: false, extend: false });
     expect(pruneSelection(sel, ["a", "c"])).toEqual({ selected: new Set(), cursor: null, anchor: null });
+  });
+});
+
+describe("nameFilter / filterEntries", () => {
+  const entry = (name: string) => ({ name }) as FileEntry;
+  const names = (list: FileEntry[]) => list.map((e) => e.name);
+  const all = ["access.log", "error.log", "Error.old", "nginx.conf", "app-01.conf", "app-10.conf"].map(entry);
+
+  it("keeps names containing the text, case-insensitive", () => {
+    expect(names(filterEntries(all, "error"))).toEqual(["error.log", "Error.old"]);
+    expect(names(filterEntries(all, "  "))).toHaveLength(6);
+    expect(filterEntries(all, "")).toBe(all);
+  });
+
+  it("matches * and ? on the whole name", () => {
+    expect(names(filterEntries(all, "*.log"))).toEqual(["access.log", "error.log"]);
+    expect(names(filterEntries(all, "app-?0.conf"))).toEqual(["app-10.conf"]);
+    expect(names(filterEntries(all, "app-0?.conf"))).toEqual(["app-01.conf"]);
+    expect(names(filterEntries(all, "(.log"))).toEqual([]);
+    expect(nameFilter("a.c*")("abc")).toBe(false);
+  });
+});
+
+describe("typeAheadTarget", () => {
+  const list = ["Applications", "archive", "bin", "boot", "config", "Contacts", "readme.txt"];
+
+  it("goes to the first name starting with the text", () => {
+    expect(typeAheadTarget(list, "c", null)).toBe("config");
+    expect(typeAheadTarget(list, "CON", null)).toBe("config");
+    expect(typeAheadTarget(list, "cont", "bin")).toBe("Contacts");
+    expect(typeAheadTarget(list, "x", "bin")).toBeNull();
+    expect(typeAheadTarget(list, "", "bin")).toBeNull();
+  });
+
+  it("cycles with the same letter repeated", () => {
+    expect(typeAheadTarget(list, "bb", "bin")).toBe("boot");
+    expect(typeAheadTarget(list, "bbb", "boot")).toBe("bin");
+    expect(typeAheadTarget(list, "aa", null)).toBe("Applications");
+    // A name really starting with the repeated letters wins.
+    expect(typeAheadTarget(["aaa.txt", "abc"], "aa", "aaa.txt")).toBe("aaa.txt");
   });
 });

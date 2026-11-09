@@ -111,3 +111,5 @@ Scelte esplicite, da riconsiderare solo con una motivazione nuova.
 | Windows, fase 1: sessione senza ControlMaster, solo SFTP, con pipe sovrapposte verso ssh | `f0087e4`, `8f88640` |
 | Windows, fase 1: unità e percorsi locali, app predefinite, tail locale a intervalli | `3e19ad2` |
 | Windows: CI (`windows-latest`) e installer NSIS/MSI x64 nella release, con aggiornamenti automatici | `f937716`, `67b2fe9` |
+| Pannelli: filtro sempre visibile (⌘L), vai al nome digitando, riga ".." per risalire | COMMIT |
+| Scorciatoie con Ctrl su Windows e Linux (`keys.ts`) | COMMIT |

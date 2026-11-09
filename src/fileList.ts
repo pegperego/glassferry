@@ -95,3 +95,46 @@ export function pruneSelection(selection: Selection, names: string[]): Selection
     anchor: selection.anchor !== null && present.has(selection.anchor) ? selection.anchor : null,
   };
 }
+
+/** The pane's filter as a test on names: plain text is contained in the name,
+ * `*` and `?` make a pattern on the whole name (like the search); both
+ * case-insensitive. Empty = everything. */
+export function nameFilter(text: string): (name: string) => boolean {
+  const query = text.trim().toLocaleLowerCase();
+  if (query === "") return () => true;
+  if (!/[*?]/.test(query)) return (name) => name.toLocaleLowerCase().includes(query);
+  const source = query.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+  const pattern = new RegExp(`^${source}$`, "s");
+  return (name) => pattern.test(name.toLocaleLowerCase());
+}
+
+export function filterEntries(entries: FileEntry[], text: string): FileEntry[] {
+  if (text.trim() === "") return entries;
+  const matches = nameFilter(text);
+  return entries.filter((e) => matches(e.name));
+}
+
+/** Pause after which typed letters start a new search, in ms. */
+export const TYPE_AHEAD_RESET = 1000;
+
+/**
+ * Where typing moves the cursor: the first name (in display order) starting
+ * with `typed`, case-insensitive. The same letter repeated ("aaa") goes to
+ * the next name starting with it after the cursor, wrapping. Null: no match.
+ */
+export function typeAheadTarget(names: string[], typed: string, cursor: string | null): string | null {
+  const text = typed.toLocaleLowerCase();
+  if (text === "") return null;
+  const lower = names.map((n) => n.toLocaleLowerCase());
+  const repeated = text.length > 1 && [...text].every((c) => c === text[0]);
+  if (repeated && !lower.some((n) => n.startsWith(text))) {
+    const start = cursor === null ? -1 : names.indexOf(cursor);
+    for (let step = 1; step <= names.length; step++) {
+      const i = (start + step) % names.length;
+      if (lower[i].startsWith(text[0])) return names[i];
+    }
+    return null;
+  }
+  const found = lower.findIndex((n) => n.startsWith(text));
+  return found < 0 ? null : names[found];
+}

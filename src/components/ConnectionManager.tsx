@@ -472,6 +472,14 @@ function ConnectionForm(props: FormProps) {
         <label className="checkbox">
           <input
             type="checkbox"
+            checked={draft.reopenLastDir}
+            onChange={(e) => setDraft({ ...draft, reopenLastDir: e.target.checked })}
+          />
+          Riapri l'ultima cartella visitata (altrimenti la cartella remota iniziale)
+        </label>
+        <label className="checkbox">
+          <input
+            type="checkbox"
             checked={draft.savePassword}
             onChange={(e) => setDraft({ ...draft, savePassword: e.target.checked })}
           />

@@ -76,6 +76,7 @@ fn main() {
                 remote_dir: None,
                 local_dir: None,
                 save_password: false,
+                reopen_last_dir: true,
             });
         }
         let _ = std::fs::remove_dir_all(&work);

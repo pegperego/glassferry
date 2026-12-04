@@ -1,4 +1,5 @@
 import type { ComponentProps } from "react";
+import { Columns2, X } from "lucide-react";
 import type { Category, ConnectResult, Connection } from "../api";
 import { FilePane } from "./FilePane";
 
@@ -17,6 +18,7 @@ export function RemotePane({ connection, name, category, session, onDisconnect, 
   return (
     <FilePane
       {...paneProps}
+      home={session.home}
       color={category?.color}
       title={
         <span className="remote-title" title={connection.name}>
@@ -30,11 +32,16 @@ export function RemotePane({ connection, name, category, session, onDisconnect, 
       }
       actions={
         <>
-          <button title="Apri questa cartella anche nell'altro pannello (stessa connessione)" onClick={onOpenInOther}>
-            ⧉
+          <button
+            className="icon-button"
+            title="Apri questa cartella anche nell'altro pannello (stessa connessione)"
+            aria-label="Apri nell'altro pannello"
+            onClick={onOpenInOther}
+          >
+            <Columns2 size={16} strokeWidth={1.75} />
           </button>
-          <button title="Chiudi il pannello" onClick={onDisconnect}>
-            ✕
+          <button className="icon-button" title="Chiudi il pannello" aria-label="Chiudi il pannello" onClick={onDisconnect}>
+            <X size={16} strokeWidth={1.75} />
           </button>
         </>
       }

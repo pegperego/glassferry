@@ -81,6 +81,8 @@ export interface Connection {
   source: Source;
   remoteDir: string | null;
   localDir: string | null;
+  /** Reconnecting opens the last folder visited; `remoteDir` is the fallback. */
+  reopenLastDir: boolean;
   savePassword: boolean;
 }
 

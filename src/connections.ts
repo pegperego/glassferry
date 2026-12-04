@@ -15,7 +15,7 @@ export function emptyAppSource(): Extract<Source, { kind: "app" }> {
 }
 
 export function newConnection(categoryId: string, source: Source = emptyAppSource()): Connection {
-  return { id: newId(), name: "", categoryId, source, remoteDir: null, localDir: null, savePassword: false };
+  return { id: newId(), name: "", categoryId, source, remoteDir: null, localDir: null, savePassword: false, reopenLastDir: true };
 }
 
 /** `alias` or `user@host:port`, shown under the name. */

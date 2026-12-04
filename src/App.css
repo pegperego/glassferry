@@ -1487,7 +1487,8 @@ button.link {
     flex-wrap: wrap;
   }
 
-  .pane-header .breadcrumb {
+  .pane-header .breadcrumb,
+  .pane-header input.address {
     order: 10;
     flex-basis: 100%;
   }
@@ -2001,4 +2002,40 @@ button.link {
 
 .pane-footer .typed.missing {
   color: var(--danger);
+}
+
+/* Square buttons with an SVG icon (pane headers, toolbar). */
+button.icon-button {
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+button.icon-button svg {
+  display: block;
+}
+
+/* Address bar: the breadcrumbs turned into a path field. */
+.pane-header input.address {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 3px 6px;
+}
+
+.pane-header input.address.invalid {
+  border-color: var(--danger);
+}
+
+.breadcrumb {
+  cursor: text;
+}
+
+.pane-notice {
+  color: var(--accent);
 }

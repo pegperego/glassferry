@@ -51,3 +51,36 @@ export function isAbsolutePath(path: string, drives = false): boolean {
 export function toPanePath(path: string): string {
   return IS_WINDOWS ? path.replace(/\\/g, "/") : path;
 }
+
+/**
+ * What the user typed in the address bar, as an absolute pane path: absolute
+ * ("/srv", or "C:/x" with `drives`), relative to `current`, or `~` / `~/…`
+ * for `home`. "." and ".." are resolved; Windows `\` become `/`. Null when
+ * empty.
+ */
+export function resolvePath(input: string, current: string, home: string | null, drives = false): string | null {
+  let text = input.trim();
+  if (drives) text = text.replace(/\\/g, "/");
+  if (text === "") return null;
+  let base: string;
+  if (text === "~" || text.startsWith("~/")) {
+    if (home === null) return null;
+    base = home;
+    text = text.slice(1);
+  } else if (isAbsolutePath(text, drives) || (drives && /^[A-Za-z]:$/.test(text))) {
+    base = "";
+  } else {
+    base = current;
+  }
+  const joined = base === "" ? text : `${base.replace(/\/+$/, "")}/${text}`;
+  const drive = drives ? /^([A-Za-z]:)(\/|$)/.exec(joined) : null;
+  const rest = drive ? joined.slice(drive[1].length) : joined;
+  const parts: string[] = [];
+  for (const part of rest.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") parts.pop();
+    else parts.push(part);
+  }
+  if (drive) return `${drive[1].toUpperCase()}/${parts.join("/")}`;
+  return `/${parts.join("/")}`;
+}

@@ -1,12 +1,14 @@
 import { useCallback, useRef, useState } from "react";
 import { connect, disconnect, listDir, type ConnectResult, type Connection } from "./api";
+import { lastDir, startFolders } from "./lastDirs";
 import { usePane, type PaneState } from "./usePane";
 
 /** At most two remote panes; `connection` is the stored connection as it was when opening. */
 export type SlotState =
   | { state: "idle" }
   | { state: "connecting"; connection: Connection }
-  | { state: "connected"; connection: Connection; result: ConnectResult; startPath: string }
+  /** `startPaths`: folders to try when the pane opens (see `startFolders`). */
+  | { state: "connected"; connection: Connection; result: ConnectResult; startPaths: string[] }
   | { state: "failed"; connection: Connection; error: string };
 
 type Slots = [SlotState, SlotState];
@@ -44,8 +46,8 @@ export function useRemoteSlots(verbose: (connectionId: string) => boolean, onSes
   const session1 = sessionOf(slots[1]);
   const list0 = useCallback((path: string) => (session0 ? listDir(session0.sessionId, path) : notConnected()), [session0]);
   const list1 = useCallback((path: string) => (session1 ? listDir(session1.sessionId, path) : notConnected()), [session1]);
-  const pane0 = usePane(list0, slots[0].state === "connected" ? slots[0].startPath : null);
-  const pane1 = usePane(list1, slots[1].state === "connected" ? slots[1].startPath : null);
+  const pane0 = usePane(list0, slots[0].state === "connected" ? slots[0].startPaths : null);
+  const pane1 = usePane(list1, slots[1].state === "connected" ? slots[1].startPaths : null);
 
   const close = async (index: number) => {
     const slot = ref.current[index];
@@ -61,8 +63,8 @@ export function useRemoteSlots(verbose: (connectionId: string) => boolean, onSes
     await close(index);
     const other = ref.current[1 - index];
     if (other.state === "connected" && other.connection.id === connection.id) {
-      const path = startPath ?? connection.remoteDir ?? other.result.home;
-      update(index, { state: "connected", connection, result: other.result, startPath: path });
+      const startPaths = startFolders(startPath, lastDir(connection.id), connection, other.result.home);
+      update(index, { state: "connected", connection, result: other.result, startPaths });
       return other.result;
     }
     const pending: SlotState = { state: "connecting", connection };
@@ -74,7 +76,8 @@ export function useRemoteSlots(verbose: (connectionId: string) => boolean, onSes
         void disconnect(result.sessionId);
         return null;
       }
-      update(index, { state: "connected", connection, result, startPath: startPath ?? connection.remoteDir ?? result.home });
+      const startPaths = startFolders(startPath, lastDir(connection.id), connection, result.home);
+      update(index, { state: "connected", connection, result, startPaths });
       return result;
     } catch (e) {
       if (ref.current[index] === pending) update(index, { state: "failed", connection, error: String(e) });

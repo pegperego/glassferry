@@ -53,6 +53,12 @@ The local pane is always on the left; on the right up to two remote panes (slots
 
 Filter and type-ahead (pure logic in `fileList.ts`: `nameFilter`/`filterEntries`, `typeAheadTarget`): a "Filtra…" field in every pane header (⌘L / Ctrl+L) keeps the entries of the folder shown whose name contains the text, or matches `*`/`?` on the whole name, case-insensitive; emptied when the folder changes; the selection is pruned to the entries shown, so operations never touch hidden ones; footer "N di M elementi (filtro)". In the list, letters typed in a row (pause < `TYPE_AHEAD_RESET` = 1 s) move the cursor to the first entry starting with them, the same letter repeated cycles; footer "Vai a: …" (red when nothing matches); Esc clears it first. A ".." row (except at the root) goes up on double click, like Backspace/⌘↑, with the cursor on the folder left.
 
+Address bar: clicking the empty part of the breadcrumbs, the "Vai a" button or ⇧⌘G (Ctrl+Shift+G) turns them into a path field; `resolvePath` (`paths.ts`, tested) takes an absolute path, one relative to the folder shown or `~` (the pane's `home` prop: local home or the session's); the path is checked with `PaneState.peek` (lists without navigating) before going, a file opens its folder with the cursor on it, a wrong path shows an error and the pane stays.
+
+Start folder of a remote pane: `lastDirs.ts` remembers the last folder of each connection (localStorage `gf.connections.lastDir`, written from `App.tsx` when a pane's path changes); `startFolders` gives the folders to try in order — bookmark, else the last folder when `Connection.reopenLastDir` (default true, checkbox in the form), the configured `remoteDir`, the home — and `usePane` opens the first that lists (`notice` when the first one was gone).
+
+Header buttons use `lucide-react` icons (`icon-button`: 30×28, 16 px icons).
+
 Shortcuts: `keys.ts` — `primary(e)` is ⌘ on macOS and Ctrl on Windows/Linux; labels are written the macOS way and converted with `keys()`/`withKeys()` ("⇧⌘N" → "Ctrl+Shift+N").
 
 ## Previewed operations and protected connections

@@ -32,7 +32,8 @@ import {
 import { formatOwner, formatPermissions, formatSize, formatTime, ownerTitle } from "../format";
 import type { DragPayload, Side } from "../dnd";
 import { beginPointerDrag, registerDropZone, useDragState, type DropZone } from "../pointerDrag";
-import { IS_WINDOWS, isAbsolutePath, joinPath, parentPath, pathSegments } from "../paths";
+import { IS_WINDOWS, isAbsolutePath, joinPath, parentPath, pathSegments, resolvePath } from "../paths";
+import { Eye, EyeOff, FolderInput, FolderPlus, RotateCw, Search, SquareTerminal, Star } from "lucide-react";
 import type { PaneState } from "../usePane";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { PromptDialog, nameError } from "./Dialogs";
@@ -87,6 +88,8 @@ export interface PaneBookmarks {
 interface Props {
   pane: PaneState;
   title: ReactNode;
+  /** Home folder of this side (`~` in the address bar). */
+  home?: string | null;
   /** Extra header buttons (e.g. disconnect). */
   actions?: ReactNode;
   /** Informational line under the header. */
@@ -147,6 +150,9 @@ export function FilePane(props: Props) {
   /** Entries shown: listed (sorted, hidden files) and then filtered. Everything below works on these. */
   const visible = useMemo(() => filterEntries(listed, filter), [listed, filter]);
   const names = useMemo(() => visible.map((e) => e.name), [visible]);
+  /** Address bar: the text being typed (null: breadcrumbs shown) and its error. */
+  const [address, setAddress] = useState<string | null>(null);
+  const [addressError, setAddressError] = useState<string | null>(null);
   /** A ".." row to go up, except at the root. */
   const parentRow = path !== null && path !== "/" ? 1 : 0;
   /** Letters typed in the list (type-ahead), shown in the footer. */
@@ -187,7 +193,49 @@ export function FilePane(props: Props) {
     setFilter("");
     typed.current = { text: "", at: 0 };
     setTypedShown(null);
+    setAddress(null);
+    setAddressError(null);
   }, [path]);
+
+  const editAddress = () => {
+    if (path === null) return;
+    setAddressError(null);
+    setAddress(path);
+  };
+
+  const closeAddress = () => {
+    setAddress(null);
+    setAddressError(null);
+    listRef.current?.focus();
+  };
+
+  /** Goes to a typed path; a file opens its folder with the cursor on it. Checked first: a wrong path leaves the pane where it is. */
+  const goTo = async (input: string) => {
+    if (path === null) return;
+    const target = resolvePath(input, path, props.home ?? null, drives);
+    if (target === null) return closeAddress();
+    if (target === path) return closeAddress();
+    try {
+      await pane.peek(target);
+      await pane.navigate(target);
+      return closeAddress();
+    } catch (folderError) {
+      const parent = parentPath(target, drives);
+      const name = target.replace(/\/+$/, "").split("/").pop() ?? "";
+      if (parent !== target && name) {
+        try {
+          const entries = await pane.peek(parent);
+          if (entries.some((e) => e.name === name)) {
+            await pane.navigate(parent, name);
+            return closeAddress();
+          }
+        } catch {
+          // The folder's own error explains it better.
+        }
+      }
+      setAddressError(`${target}: ${String(folderError)}`);
+    }
+  };
   // What the filter hides leaves the selection: an operation never touches files not shown.
   useEffect(() => {
     const shown = new Set(names);
@@ -363,6 +411,7 @@ export function FilePane(props: Props) {
     else if (e.key === "Escape" && typedShown) clearTyped();
     else if (e.key === "Escape") pane.setSelection(emptySelection);
     else if (e.key.toLowerCase() === "l" && primary(e)) filterRef.current?.focus();
+    else if (e.key.toLowerCase() === "g" && primary(e) && e.shiftKey) editAddress();
     else if (e.key.toLowerCase() === "a" && primary(e)) pane.setSelection(selectAll(names));
     else if ((e.key === "." || e.key === ">") && primary(e) && e.shiftKey) pane.setShowHidden(!pane.showHidden);
     else if (e.key === "F2") startRename(selection.cursor);
@@ -534,14 +583,48 @@ export function FilePane(props: Props) {
     >
       <header className="pane-header">
         <strong className="pane-title">{title}</strong>
-        <nav className="breadcrumb">
-          {path !== null &&
-            pathSegments(path, drives).map((segment) => (
-              <button key={segment.path} onClick={() => void pane.navigate(segment.path)}>
-                {segment.name}
-              </button>
-            ))}
-        </nav>
+        {address !== null ? (
+          <input
+            className={addressError ? "address invalid" : "address"}
+            autoFocus
+            value={address}
+            spellCheck={false}
+            aria-label="Vai al percorso"
+            title={addressError ?? "Percorso assoluto, relativo a questa cartella o con ~ (Invio per andare, Esc per annullare)"}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => {
+              setAddress(e.target.value);
+              setAddressError(null);
+            }}
+            onBlur={() => {
+              if (!addressError) setAddress(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void goTo(address);
+              } else if (e.key === "Escape") {
+                e.preventDefault();
+                closeAddress();
+              }
+            }}
+          />
+        ) : (
+          <nav
+            className="breadcrumb"
+            title={withKeys("Clic nello spazio vuoto per scrivere un percorso (⇧⌘G)")}
+            onClick={(e) => {
+              if (e.target === e.currentTarget) editAddress();
+            }}
+          >
+            {path !== null &&
+              pathSegments(path, drives).map((segment) => (
+                <button key={segment.path} onClick={() => void pane.navigate(segment.path)}>
+                  {segment.name}
+                </button>
+              ))}
+          </nav>
+        )}
         <span className={filter ? "pane-filter active" : "pane-filter"}>
           <input
             ref={filterRef}
@@ -573,35 +656,65 @@ export function FilePane(props: Props) {
         {bookmarks && (
           <button
             title={withKeys("Segnalibri (⌘D aggiunge o toglie questa cartella)")}
-            className={marked ? "toggle on" : "toggle"}
+            aria-label="Segnalibri"
+            className={marked ? "icon-button toggle on" : "icon-button toggle"}
             disabled={path === null}
             onClick={(e) => {
               const rect = e.currentTarget.getBoundingClientRect();
               setMenu({ x: rect.left, y: rect.bottom + 2, entry: null, bookmarks: true });
             }}
           >
-            {marked ? "★" : "☆"}
+            <Star size={16} strokeWidth={1.75} fill={marked ? "currentColor" : "none"} />
           </button>
         )}
         <button
-          title={withKeys("Mostra file nascosti (⇧⌘.)")}
-          className={pane.showHidden ? "toggle on" : "toggle"}
+          className="icon-button"
+          title={withKeys("Vai a un percorso (⇧⌘G)")}
+          aria-label="Vai a un percorso"
+          disabled={path === null}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={editAddress}
+        >
+          <FolderInput size={16} strokeWidth={1.75} />
+        </button>
+        <button
+          title={withKeys(pane.showHidden ? "Nascondi i file nascosti (⇧⌘.)" : "Mostra i file nascosti (⇧⌘.)")}
+          aria-label="File nascosti"
+          className={pane.showHidden ? "icon-button toggle on" : "icon-button toggle"}
           onClick={() => pane.setShowHidden(!pane.showHidden)}
         >
-          .*
+          {pane.showHidden ? <Eye size={16} strokeWidth={1.75} /> : <EyeOff size={16} strokeWidth={1.75} />}
         </button>
-        <button title={withKeys("Nuova cartella (⇧⌘N)")} onClick={() => setDialog({ kind: "mkdir" })} disabled={path === null}>
-          +📁
+        <button
+          className="icon-button"
+          title={withKeys("Nuova cartella (⇧⌘N)")}
+          aria-label="Nuova cartella"
+          onClick={() => setDialog({ kind: "mkdir" })}
+          disabled={path === null}
+        >
+          <FolderPlus size={16} strokeWidth={1.75} />
         </button>
-        <button title="Aggiorna" onClick={() => void pane.refresh()} disabled={pane.loading}>
-          ⟳
+        <button className="icon-button" title="Aggiorna" aria-label="Aggiorna" onClick={() => void pane.refresh()} disabled={pane.loading}>
+          <RotateCw size={16} strokeWidth={1.75} />
         </button>
-        <button title={withKeys("Cerca in questa cartella (⌘F)")} disabled={path === null} onClick={() => setDialog({ kind: "search" })}>
-          ⌕
+        <button
+          className="icon-button"
+          title={withKeys("Cerca in questa cartella (⌘F)")}
+          aria-label="Cerca"
+          disabled={path === null}
+          onClick={() => setDialog({ kind: "search" })}
+        >
+          <Search size={16} strokeWidth={1.75} />
         </button>
         {ops.openTerminal && (
-          <button title={withKeys("Apri nel terminale (⌥⌘T)")} className="mono" disabled={path === null} onClick={() => terminalAt(path)}>
-            &gt;_
+          <button
+            className="icon-button"
+            title={withKeys("Apri nel terminale (⌥⌘T)")}
+            aria-label="Apri nel terminale"
+            disabled={path === null}
+            onClick={() => terminalAt(path)}
+          >
+            <SquareTerminal size={16} strokeWidth={1.75} />
           </button>
         )}
         {transfer && (
@@ -617,6 +730,8 @@ export function FilePane(props: Props) {
         {actions}
       </header>
       {info && <p className="pane-info">{info}</p>}
+      {pane.notice && <p className="pane-info pane-notice">{pane.notice}</p>}
+      {addressError && <p className="error">{addressError}</p>}
       {pane.error && <p className="error">{pane.error}</p>}
       {opError && (
         <p className="error op-error">

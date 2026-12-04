@@ -113,3 +113,5 @@ Scelte esplicite, da riconsiderare solo con una motivazione nuova.
 | Windows: CI (`windows-latest`) e installer NSIS/MSI x64 nella release, con aggiornamenti automatici | `f937716`, `67b2fe9` |
 | Pannelli: filtro sempre visibile (⌘L), vai al nome digitando, riga ".." per risalire | `bade10c` |
 | Scorciatoie con Ctrl su Windows e Linux (`keys.ts`) | `bade10c` |
+| Pannelli: barra dell'indirizzo (⇧⌘G), riapertura dell'ultima cartella di una connessione, icone SVG più grandi | COMMIT |
+| Trascinamento dal Finder: posizione del rilascio corretta su macOS e Linux | `86f8c00` |

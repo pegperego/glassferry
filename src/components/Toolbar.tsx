@@ -1,3 +1,4 @@
+import { Settings } from "lucide-react";
 import { keys, withKeys } from "../keys";
 
 export type RemoteLayout = "side" | "stacked";
@@ -54,8 +55,8 @@ export function Toolbar({ status, onQuickConnect, onManage, layout, onLayout, pa
       <button className={panelOpen ? "toggle on" : ""} title={withKeys("Pannello in basso (⌘J)")} onClick={onTogglePanel}>
         Pannello <kbd>{keys("⌘J")}</kbd>
       </button>
-      <button title={withKeys("Impostazioni (⌘,)")} aria-label="Impostazioni" onClick={onSettings}>
-        ⚙
+      <button className="icon-button" title={withKeys("Impostazioni (⌘,)")} aria-label="Impostazioni" onClick={onSettings}>
+        <Settings size={16} strokeWidth={1.75} />
       </button>
     </header>
   );

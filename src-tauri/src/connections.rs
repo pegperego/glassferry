@@ -71,6 +71,15 @@ pub struct Connection {
     pub local_dir: Option<String>,
     #[serde(default)]
     pub save_password: bool,
+    /// Reconnecting opens the last folder visited (remembered by the UI on
+    /// this computer); `remote_dir` is then the fallback. Missing in older
+    /// files: on.
+    #[serde(default = "default_true")]
+    pub reopen_last_dir: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -563,6 +572,7 @@ mod tests {
             remote_dir: None,
             local_dir: None,
             save_password: false,
+            reopen_last_dir: true,
         });
         assert!(store.validate().is_ok());
         store.connections[0].category_id = "missing".into();
@@ -583,6 +593,7 @@ mod tests {
             remote_dir: None,
             local_dir: None,
             save_password: false,
+            reopen_last_dir: true,
         });
         let bookmark = |id: &str, connection: Option<&str>, path: &str| Bookmark {
             id: id.into(),
@@ -620,6 +631,7 @@ mod tests {
             remote_dir: Some("/srv".into()),
             local_dir: None,
             save_password: true,
+            reopen_last_dir: true,
         });
         store_dir.save(&store).unwrap();
         assert_eq!(store_dir.load().unwrap(), store);

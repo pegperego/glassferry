@@ -2,6 +2,18 @@
 
 Notable changes of each release. The section of a version is also the text of its GitHub release (`.github/workflows/release.yml`).
 
+## [Unreleased]
+
+### Added
+
+- Go to a path: click the empty part of the path bar, the "Vai a" button or ⇧⌘G (Ctrl+Shift+G), then type an absolute path, one relative to the folder shown or `~`; a file opens its folder with the cursor on it.
+- Reconnecting opens the last folder you visited on that connection (the configured start folder, then the home, when it is gone); can be turned off per connection.
+- Larger, consistent icons in the pane headers and the toolbar.
+
+### Fixed
+
+- Dropping files from the Finder on a remote pane: the drop position was halved on Retina screens, so most drops landed on the local pane and were ignored.
+
 ## [0.6.0] - 2026-11-09
 
 ### Added

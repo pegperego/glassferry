@@ -58,6 +58,7 @@ import { groupByParent, remoteSide, slotOf, type DragPayload, type Side } from "
 import { IS_WINDOWS, toPanePath } from "./paths";
 import { usePersistentState } from "./settings";
 import { useActivityLog } from "./useActivityLog";
+import { rememberDir } from "./lastDirs";
 import { useConnections } from "./useConnections";
 import { useEdits } from "./useEdits";
 import { usePane, type PaneState } from "./usePane";
@@ -215,6 +216,14 @@ export default function App() {
 
   const checkUpdatesRef = useRef(checkUpdates);
   checkUpdatesRef.current = checkUpdates;
+  // Remember the folder of each connected pane, to reopen it next time.
+  useEffect(() => {
+    slots.forEach((slot, i) => {
+      const dir = panes[i].path;
+      if (slot.state === "connected" && dir !== null) rememberDir(slot.connection.id, dir);
+    });
+  }, [slots, panes[0].path, panes[1].path]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // macOS menu bar: "Informazioni su Glassferry", "Controlla aggiornamenti…", "Impostazioni…".
   useEffect(() => {
     const unlisten = onMenu((id) => {
@@ -401,6 +410,7 @@ export default function App() {
       key="local"
       pane={localPane}
       side="local"
+      home={home}
       ops={localOps}
       bookmarks={paneBookmarks(null)}
       title="Locale"

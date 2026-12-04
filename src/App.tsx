@@ -55,7 +55,7 @@ import {
   type Protection,
 } from "./connections";
 import { groupByParent, remoteSide, slotOf, type DragPayload, type Side } from "./dnd";
-import { toPanePath } from "./paths";
+import { IS_WINDOWS, toPanePath } from "./paths";
 import { usePersistentState } from "./settings";
 import { useActivityLog } from "./useActivityLog";
 import { useConnections } from "./useConnections";
@@ -257,7 +257,11 @@ export default function App() {
   useEffect(() => {
     const unlisten = getCurrentWebview().onDragDropEvent((event) => {
       if (event.payload.type !== "drop") return;
-      const ratio = window.devicePixelRatio || 1;
+      // Typed as physical pixels, but only Windows sends them (ScreenToClient):
+      // macOS sends points and Linux (GTK) logical pixels, which are already
+      // CSS pixels. Dividing those by the Retina ratio halved the position,
+      // so most drops landed on the local pane and were ignored.
+      const ratio = IS_WINDOWS ? window.devicePixelRatio || 1 : 1;
       const { x, y } = event.payload.position;
       finderDropRef.current(event.payload.paths.map(toPanePath), x / ratio, y / ratio);
     });

@@ -2,7 +2,7 @@
 
 Notable changes of each release. The section of a version is also the text of its GitHub release (`.github/workflows/release.yml`).
 
-## [Unreleased]
+## [0.7.0] - 2026-12-04
 
 ### Added
 
